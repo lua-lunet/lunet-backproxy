@@ -3,6 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+    # Docs-only pushes skip CI. Branch protection on main is not enforced, so
+    # CI is not a required status check; re-check before tightening this.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   pull_request:
     branches: [main]
   workflow_dispatch:

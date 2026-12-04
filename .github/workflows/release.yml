@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    # No paths-ignore: a tag is an explicit publish signal. Skipping could
+    # orphan a tag with no release artifacts (e.g. a docs-only tagged commit).
   workflow_dispatch:
 
 # Full refs keep tag pushes and manually selected refs independent.
