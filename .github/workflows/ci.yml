@@ -3,14 +3,26 @@ name: CI
 on:
   push:
     branches: [main]
+    # Docs-only pushes skip CI. Branch protection on main is not enforced, so
+    # CI is not a required status check; re-check before tightening this.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+# Full refs keep branches and pull-request merge refs independent. Pull
+# requests use refs/pull/<number>/merge, so distinct PRs never share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +74,7 @@ jobs:
   compose-e2e:
     name: compose-e2e-${{ matrix.name }}
     runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
