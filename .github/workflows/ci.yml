@@ -7,6 +7,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Full refs keep branches and pull-request merge refs independent. Pull
+# requests use refs/pull/<number>/merge, so distinct PRs never share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: ${{ matrix.name }}
