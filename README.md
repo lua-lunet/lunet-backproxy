@@ -92,6 +92,36 @@ sequenceDiagram
     D-->>C: HTTP response
 ```
 
+### Outbound-only security posture
+
+This design reduces reachable attack surface and lateral-movement paths. The
+internal service initiates the TCP connection to the DMZ backproxy; the
+firewall denies new connections from the DMZ into the protected network. The
+backproxy cannot create an arbitrary onward connection: it can only dispatch
+requests over the narrow framed protocol on a tunnel deliberately established
+by the internal worker.
+
+That is different from direct DMZ-to-internal network access, which this
+architecture removes. Application requests carried over an intentionally
+established worker tunnel remain part of the internal service's defined
+protocol and must be validated and processed by that service. A compromised
+DMZ host therefore cannot pivot by opening a new connection to the internal
+service, although compromise of the deployed worker or protocol endpoint still
+requires the normal application security response.
+
+Deployments should use managed interfaces, logically separated DMZ and internal
+networks, deny-by-default firewall rules, and explicit service/protocol
+authorization. The operational controls remain essential: authenticated and
+integrity-protected tunnel traffic, least-privilege service execution, strict
+input validation, logging, monitoring, and alerting.
+
+The boundary-protection rationale maps to [NIST SP 800-53 Rev. 5 SC-7 Boundary
+Protection](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf#page=325),
+[NIST SP 800-171 Rev. 3 03.13.01 Boundary
+Protection](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/800-171r3/NIST.SP.800-171r3.html),
+and [NIST SP 800-207 Zero Trust
+Architecture](https://csrc.nist.gov/pubs/sp/800/207/final).
+
 ## Runtime policy
 
 This repo is pinned to Lunet release tag `v0.21.6`, consumed as a verified binary release.
