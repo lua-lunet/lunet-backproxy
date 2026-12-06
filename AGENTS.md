@@ -2,6 +2,8 @@
 
 Guidance for AI agents working on this Lua project.
 
+Read and honour [`docs/WAYS-OF-WORKING.md`](docs/WAYS-OF-WORKING.md) for the evidence required before closing documentation, build/CI, dependency, and functionality work.
+
 ## Andon アンドン — Prime Directive
 
 Andon is a kernel panic. It halts the line, halts planning, halts todo
