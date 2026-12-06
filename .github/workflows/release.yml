@@ -10,7 +10,14 @@ on:
 # Full refs keep tag pushes and manually selected refs independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  LUNET_VERSION: v0.21.6
+  LUNET_LINUX_AMD64_SHA256: 371a21c881f1c671e40dc3fe8af55af4b273bbb1a986acebf193afe910fbdfcd
+  LUNET_LINUX_ARM64_SHA256: 805f8847a1206224953fc9b7befddbd893f128d246c42eafa440624874a5deb3
+  LUNET_MACOS_SHA256: cabc84f6455b92ee4d52504e85b7d67f23aad8566c1a8952deada6e1822699aa
+  LUNET_WINDOWS_SHA256: fd6feaf292c610c7a426c1626af0cb5bb756a6ea79fab94146fd48075439073e
 
 permissions:
   contents: write
@@ -37,6 +44,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache Lunet runtime
+        uses: actions/cache@v4
+        with:
+          path: .lunet/${{ env.LUNET_VERSION }}
+          key: lunet-${{ runner.os }}-${{ runner.arch }}-${{ env.LUNET_VERSION }}
+
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: latest
@@ -55,7 +68,13 @@ jobs:
 
       - name: Prepare Runtime
         run: |
-          xmake run setup-lunet
+          if [ "${{ runner.os }}" = "Linux" ] && [ "${{ runner.arch }}" = "X64" ]; then asset=lunet-linux-amd64.tar.gz; digest="$LUNET_LINUX_AMD64_SHA256"; fi
+          if [ "${{ runner.os }}" = "Linux" ] && [ "${{ runner.arch }}" = "ARM64" ]; then asset=lunet-linux-arm64.tar.gz; digest="$LUNET_LINUX_ARM64_SHA256"; fi
+          if [ "${{ runner.os }}" = "macOS" ]; then asset=lunet-macos.tar.gz; digest="$LUNET_MACOS_SHA256"; fi
+          curl -fsSL -o "$asset" "https://github.com/lua-lunet/lunet/releases/download/${LUNET_VERSION}/$asset"
+          echo "$digest  $asset" | (command -v sha256sum >/dev/null && sha256sum -c - || shasum -a 256 -c -)
+          mkdir -p ".lunet/${LUNET_VERSION}"
+          tar -xzf "$asset" -C ".lunet/${LUNET_VERSION}"
 
       - name: Run Tests
         env:
@@ -71,6 +90,7 @@ jobs:
           cp -R app dist/app
           cp -R scripts dist/scripts
           cp README.md dist/README.md
+          cp -R windows dist/windows
           cp AGENTS.md dist/AGENTS.md
           cp xmake.lua dist/xmake.lua
           cp docker-compose.yml dist/docker-compose.yml
@@ -85,10 +105,43 @@ jobs:
           name: ${{ matrix.archive }}
           path: ${{ matrix.archive }}
 
+  package-windows:
+    name: package-windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify Lunet runtime
+        shell: pwsh
+        run: |
+          curl.exe -fsSL -o lunet-windows-amd64.zip "https://github.com/lua-lunet/lunet/releases/download/${{ env.LUNET_VERSION }}/lunet-windows-amd64.zip"
+          if ((Get-FileHash lunet-windows-amd64.zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:LUNET_WINDOWS_SHA256) { throw 'Lunet Windows archive SHA-256 mismatch' }
+          New-Item -ItemType Directory -Force -Path ".lunet\${{ env.LUNET_VERSION }}" | Out-Null
+          Expand-Archive -LiteralPath lunet-windows-amd64.zip -DestinationPath ".lunet\${{ env.LUNET_VERSION }}" -Force
+
+      - name: Verify Windows stack
+        shell: pwsh
+        run: .\windows\test.ps1
+
+      - name: Verify Windows Conduit stack
+        shell: pwsh
+        run: .\windows\test.ps1 -Service conduit
+
+      - name: Package Windows artifact
+        shell: pwsh
+        run: .\windows\package.ps1 -Output lunet-backproxy-windows-amd64.zip
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunet-backproxy-windows-amd64.zip
+          path: lunet-backproxy-windows-amd64.zip
+
   publish:
     name: publish-release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [package]
+    needs: [package, package-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -100,5 +153,20 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
+          name: Release ${{ github.ref_name }}
+          body: |
+            ## Highlights
+
+            Lunet Backproxy packaged with the official Lunet v0.21.6 runtime.
+
+            ## Binaries
+
+            Archives include the runtime dependencies, DMZ and worker apps, tests, and Windows stack scripts.
+
+            ## Quick Start
+
+            On Windows, extract the ZIP and run `windows\\test.ps1`.
+
           files: |
             artifacts/**/*.tar.gz
+            artifacts/**/*.zip

@@ -15,8 +15,15 @@ on:
 # Full refs keep branches and pull-request merge refs independent. Pull
 # requests use refs/pull/<number>/merge, so distinct PRs never share a group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  LUNET_VERSION: v0.21.6
+  LUNET_LINUX_AMD64_SHA256: 371a21c881f1c671e40dc3fe8af55af4b273bbb1a986acebf193afe910fbdfcd
+  LUNET_LINUX_ARM64_SHA256: 805f8847a1206224953fc9b7befddbd893f128d246c42eafa440624874a5deb3
+  LUNET_MACOS_SHA256: cabc84f6455b92ee4d52504e85b7d67f23aad8566c1a8952deada6e1822699aa
+  LUNET_WINDOWS_SHA256: fd6feaf292c610c7a426c1626af0cb5bb756a6ea79fab94146fd48075439073e
 
 jobs:
   test:
@@ -36,6 +43,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Cache Lunet runtime
+        uses: actions/cache@v4
+        with:
+          path: .lunet/${{ env.LUNET_VERSION }}
+          key: lunet-${{ runner.os }}-${{ runner.arch }}-${{ env.LUNET_VERSION }}
 
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
@@ -63,7 +76,13 @@ jobs:
 
       - name: Prepare Runtime
         run: |
-          xmake run setup-lunet
+          if [ "${{ runner.os }}" = "Linux" ] && [ "${{ runner.arch }}" = "X64" ]; then asset=lunet-linux-amd64.tar.gz; digest="$LUNET_LINUX_AMD64_SHA256"; fi
+          if [ "${{ runner.os }}" = "Linux" ] && [ "${{ runner.arch }}" = "ARM64" ]; then asset=lunet-linux-arm64.tar.gz; digest="$LUNET_LINUX_ARM64_SHA256"; fi
+          if [ "${{ runner.os }}" = "macOS" ]; then asset=lunet-macos.tar.gz; digest="$LUNET_MACOS_SHA256"; fi
+          curl -fsSL -o "$asset" "https://github.com/lua-lunet/lunet/releases/download/${LUNET_VERSION}/$asset"
+          echo "$digest  $asset" | (command -v sha256sum >/dev/null && sha256sum -c - || shasum -a 256 -c -)
+          mkdir -p ".lunet/${LUNET_VERSION}"
+          tar -xzf "$asset" -C ".lunet/${LUNET_VERSION}"
 
       - name: Run Tests
         env:
@@ -128,3 +147,30 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose --profile echo --profile conduit down -v
+
+  test-windows:
+    name: windows-stack
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify Lunet runtime
+        shell: pwsh
+        run: |
+          curl.exe -fsSL -o lunet-windows-amd64.zip "https://github.com/lua-lunet/lunet/releases/download/${{ env.LUNET_VERSION }}/lunet-windows-amd64.zip"
+          if ((Get-FileHash lunet-windows-amd64.zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:LUNET_WINDOWS_SHA256) { throw 'Lunet Windows archive SHA-256 mismatch' }
+          New-Item -ItemType Directory -Force -Path ".lunet\${{ env.LUNET_VERSION }}" | Out-Null
+          Expand-Archive -LiteralPath lunet-windows-amd64.zip -DestinationPath ".lunet\${{ env.LUNET_VERSION }}" -Force
+
+      - name: Test Windows stack
+        shell: pwsh
+        run: .\windows\test.ps1
+
+      - name: Test Windows Conduit stack
+        shell: pwsh
+        run: .\windows\test.ps1 -Service conduit
+
+      - name: Package smoke test
+        shell: pwsh
+        run: .\windows\package.ps1

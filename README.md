@@ -1,6 +1,6 @@
 # Lunet Backproxy
 
-[![Lunet v0.20.0](https://img.shields.io/badge/Lunet-v0.20.0-blue?logo=lua&logoColor=white)](https://github.com/lua-lunet/lunet/releases/tag/v0.20.0)
+[![Lunet v0.21.6](https://img.shields.io/badge/Lunet-v0.21.6-blue?logo=lua&logoColor=white)](https://github.com/lua-lunet/lunet/releases/tag/v0.21.6)
 
 Secure reverse outbound proxy for DMZ topologies.
 
@@ -94,13 +94,13 @@ sequenceDiagram
 
 ## Runtime policy
 
-This repo is pinned to Lunet release tag `v0.20.0`, consumed as a verified binary release.
+This repo is pinned to Lunet release tag `v0.21.6`, consumed as a verified binary release.
 
-- `xmake run setup-lunet` fetches the official release via `scripts/lunet_fetch_release_v0.20.0.lua`
+- `xmake run setup-lunet` fetches the official release via `scripts/lunet_fetch_release_v0.21.6.lua`
 - The fetcher verifies the archive SHA-256 against GitHub release metadata before extraction and fails closed on mismatch
-- The runtime is staged idempotently under `.lunet/v0.20.0/` (`lunet-run`, `lunet.so`, `lunet/*.so`, `types/`, docs)
+- The runtime is staged idempotently under `.lunet/v0.21.6/` (`lunet-run`, `lunet.so`, `lunet/*.so`, `types/`, docs)
 - `lunet-run` self-resolves `require("lunet")` / `lunet.*` modules; no `LUA_CPATH` setup is needed for the fetched runtime
-- `.lunet/v0.20.0/types/` ships LuaCATS (`*.lua`) and Teal (`*.d.tl`) declarations for editor/typed-Lua support; point your editor workspace library there (app code stays plain Lua by design)
+- `.lunet/v0.21.6/types/` ships LuaCATS (`*.lua`) and Teal (`*.d.tl`) declarations for editor/typed-Lua support; point your editor workspace library there (app code stays plain Lua by design)
 - No local sibling `../lunet` checkout is required
 - To intentionally use an instrumented or custom build, set `LUNET_BIN=/path/to/lunet-run` (add `LUA_CPATH` if that layout needs it); the `stress-compare` flow is unchanged (`INSTRUMENTED_LUNET_BIN` etc.)
 
@@ -205,6 +205,21 @@ SERVICE_NAME=conduit xmake run run-internal
 curl -s http://127.0.0.1:8080/health
 curl -s http://127.0.0.1:8080/hello
 ```
+
+### Windows
+
+The Windows release bundles the matching Lunet runtime, DLLs, DMZ broker, and
+echo worker. See [`windows/README.md`](windows/README.md) for the PowerShell
+scripts. From an extracted release directory:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\windows\test.ps1
+```
+
+`windows\package.ps1` creates the same release-shaped bundle locally. The
+Windows stack uses loopback TCP for the HTTP and backflow listeners; NGINX is
+optional and only needed when testing an external fronting configuration.
 
 ## Test
 
