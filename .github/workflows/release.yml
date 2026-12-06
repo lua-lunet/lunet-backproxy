@@ -75,6 +75,8 @@ jobs:
           echo "$digest  $asset" | (command -v sha256sum >/dev/null && sha256sum -c - || shasum -a 256 -c -)
           mkdir -p ".lunet/${LUNET_VERSION}"
           tar -xzf "$asset" -C ".lunet/${LUNET_VERSION}"
+          chmod +x ".lunet/${LUNET_VERSION}/lunet-run"
+          echo "LUNET_BIN=$GITHUB_WORKSPACE/.lunet/${LUNET_VERSION}/lunet-run" >> "$GITHUB_ENV"
 
       - name: Run Tests
         env:
