@@ -121,6 +121,10 @@ jobs:
             exit 1
           fi
           ./scripts/docker/load-gentle.sh /health
+          for _ in $(seq 1 30); do
+            curl -fsS --max-time 3 http://127.0.0.1:8080/hello >/dev/null && break
+            sleep 1
+          done
           ./scripts/docker/load-gentle.sh /hello
 
       - name: Run conduit topology
