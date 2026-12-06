@@ -35,7 +35,7 @@ ffi.cdef[[
     int sodium_memcmp(const void * const b1_, const void * const b2_, size_t len);
 ]]
 
-local sodium = ffi.load("sodium")
+local sodium = ffi.load(os.getenv("OS") == "Windows_NT" and "libsodium" or "sodium")
 local initialized = false
 
 local function init()

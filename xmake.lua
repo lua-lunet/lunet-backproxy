@@ -17,6 +17,9 @@ local function find_lunet_bin(xos)
     for _, f in ipairs(runtime_os.files(path.join(".lunet", "*", "lunet-run"))) do
         return f
     end
+    for _, f in ipairs(runtime_os.files(path.join(".lunet", "*", "lunet-run.exe"))) do
+        return f
+    end
     for _, f in ipairs(runtime_os.files(path.join(".lunet", "*", "lunet"))) do
         return f
     end
